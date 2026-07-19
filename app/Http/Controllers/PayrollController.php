@@ -2,18 +2,25 @@
 
 namespace App\Http\Controllers;
 
-use App\Models\Payroll;
-use App\Models\Employee;
 use App\Models\Deduction;
+use App\Models\Employee;
+use App\Models\Payroll;
 use App\Services\PayrollService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
+use Barryvdh\DomPDF\Facade\Pdf;
 
 class PayrollController extends Controller
 {
+    /**
+     * Payroll Service
+     */
     protected PayrollService $payrollService;
 
+    /**
+     * Constructor
+     */
     public function __construct(PayrollService $payrollService)
     {
         $this->payrollService = $payrollService;
@@ -27,8 +34,8 @@ class PayrollController extends Controller
         try {
 
             $search = $request->search;
-            $month = $request->month;
-            $year = $request->year;
+            $month  = $request->month;
+            $year   = $request->year;
 
             $payrolls = Payroll::with('employee')
 
@@ -43,16 +50,18 @@ class PayrollController extends Controller
 
                 ->when($month, function ($query) use ($month) {
 
-                    $query->whereMonth('payroll_date', $month);
+                    $query->whereMonth('payroll_period', $month);
                 })
 
                 ->when($year, function ($query) use ($year) {
 
-                    $query->whereYear('payroll_date', $year);
+                    $query->whereYear('payroll_period', $year);
                 })
 
-                ->latest()
+                ->orderByDesc('payroll_period')
+
                 ->paginate(10)
+
                 ->withQueryString();
 
             return view('payrolls.index', compact(
@@ -77,7 +86,9 @@ class PayrollController extends Controller
      */
     public function create()
     {
-        $employees = Employee::orderBy('full_name')->get();
+        $employees = Employee::with('position')
+            ->orderBy('full_name')
+            ->get();
 
         $deductions = Deduction::orderBy('name')->get();
 
@@ -91,7 +102,7 @@ class PayrollController extends Controller
     }
 
     /**
-     * Simpan penggajian
+     * Simpan data penggajian
      */
     public function store(Request $request)
     {
@@ -99,13 +110,15 @@ class PayrollController extends Controller
 
             'employee_id' => 'required|exists:employees,id',
 
-            'payroll_date' => 'required|date',
+            'payroll_period' => 'required|date',
 
             'bonus' => 'nullable|numeric|min:0',
 
             'overtime' => 'nullable|numeric|min:0',
 
             'deductions' => 'nullable|array',
+
+            'deductions.*' => 'exists:deductions,id',
 
         ]);
 
@@ -121,7 +134,7 @@ class PayrollController extends Controller
                 ->route('payrolls.index')
                 ->with(
                     'success',
-                    'Penggajian berhasil disimpan.'
+                    'Data penggajian berhasil disimpan.'
                 );
         } catch (\Exception $e) {
 
@@ -133,7 +146,7 @@ class PayrollController extends Controller
                 ->withInput()
                 ->with(
                     'error',
-                    'Penggajian gagal disimpan.'
+                    'Data penggajian gagal disimpan.'
                 );
         }
     }
@@ -154,6 +167,41 @@ class PayrollController extends Controller
         );
     }
 
+
+    /**
+     * Cetak Slip Gaji PDF
+     */
+    public function print(Payroll $payroll)
+    {
+        try {
+
+            $payroll->load(
+                'employee.position',
+                'payrollDeductions.deduction'
+            );
+
+            $pdf = Pdf::loadView(
+                'payrolls.pdf',
+                compact('payroll')
+            );
+
+            $pdf->setPaper('A4', 'portrait');
+
+            return $pdf->stream(
+                'Slip-Gaji-' .
+                    $payroll->employee->employee_number .
+                    '.pdf'
+            );
+        } catch (\Exception $e) {
+
+            Log::error($e);
+
+            return back()->with(
+                'error',
+                'Slip gaji gagal dicetak.'
+            );
+        }
+    }
     /**
      * Hapus penggajian
      */
@@ -173,7 +221,7 @@ class PayrollController extends Controller
                 ->route('payrolls.index')
                 ->with(
                     'success',
-                    'Data berhasil dihapus.'
+                    'Data penggajian berhasil dihapus.'
                 );
         } catch (\Exception $e) {
 
@@ -183,7 +231,7 @@ class PayrollController extends Controller
 
             return back()->with(
                 'error',
-                'Data gagal dihapus.'
+                'Data penggajian gagal dihapus.'
             );
         }
     }

@@ -2,43 +2,75 @@
 
 namespace App\Http\Controllers;
 
-use App\Models\Employee;
-use App\Models\Position;
 use App\Models\Deduction;
+use App\Models\Employee;
 use App\Models\Payroll;
+use App\Models\Position;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Log;
 
 class DashboardController extends Controller
 {
     /**
-     * Menampilkan Dashboard
+     * Menampilkan Dashboard.
      */
     public function index()
     {
         try {
 
+            /** @var \App\Models\User $user */
             $user = Auth::user();
 
-            // Statistik Dashboard
-            $totalEmployees = Employee::count();
-            $totalPositions = Position::count();
+            if (!$user) {
+                return redirect()->route('login');
+            }
+
+            /*
+            |--------------------------------------------------------------------------
+            | Statistik
+            |--------------------------------------------------------------------------
+            */
+
+            $totalEmployees  = Employee::count();
+            $totalPositions  = Position::count();
             $totalDeductions = Deduction::count();
-            $totalPayrolls = Payroll::count();
+            $totalPayrolls   = Payroll::count();
 
-            // Total Pengeluaran Gaji
-            $totalSalary = Payroll::sum('net_salary');
+            // Sesuai dengan nama kolom di database
+            $totalSalary = Payroll::sum('total_salary');
 
-            // Penggajian Terbaru
+            /*
+            |--------------------------------------------------------------------------
+            | Data Terbaru
+            |--------------------------------------------------------------------------
+            */
+
             $latestPayrolls = Payroll::with('employee')
                 ->latest()
                 ->take(5)
                 ->get();
 
-            // Karyawan Terbaru
-            $latestEmployees = Employee::latest()
-                ->take(5)
-                ->get();
+            /*
+            |--------------------------------------------------------------------------
+            | Data khusus Administrator
+            |--------------------------------------------------------------------------
+            */
+
+            $latestEmployees = collect();
+
+            if ($user->role === 'Administrator') {
+
+                $latestEmployees = Employee::with('position')
+                    ->latest()
+                    ->take(5)
+                    ->get();
+            }
+
+            /*
+            |--------------------------------------------------------------------------
+            | View
+            |--------------------------------------------------------------------------
+            */
 
             return view('dashboard.index', compact(
                 'user',
@@ -50,14 +82,18 @@ class DashboardController extends Controller
                 'latestPayrolls',
                 'latestEmployees'
             ));
+        } catch (\Throwable $e) {
 
-        } catch (\Exception $e) {
+            Log::error('Dashboard Error', [
+                'user_id' => Auth::id(),
+                'message' => $e->getMessage(),
+                'file'    => $e->getFile(),
+                'line'    => $e->getLine(),
+            ]);
 
-            Log::error($e);
-
-            return back()->with(
+            return redirect()->back()->with(
                 'error',
-                'Gagal memuat Dashboard.'
+                'Terjadi kesalahan saat memuat dashboard.'
             );
         }
     }

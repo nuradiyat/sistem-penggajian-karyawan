@@ -9,76 +9,91 @@ use Illuminate\Support\Facades\Log;
 class AuthController extends Controller
 {
     /**
-     * Menampilkan halaman login
+     * Menampilkan halaman login.
      */
     public function showLogin()
     {
+        // Jika sudah login langsung ke dashboard
+        if (Auth::check()) {
+            return redirect()->route('dashboard');
+        }
+
         return view('auth.login');
     }
 
     /**
-     * Proses Login
+     * Proses login.
      */
     public function login(Request $request)
     {
-        // Validasi input
         $credentials = $request->validate([
-            'email' => ['required', 'email'],
+            'email'    => ['required', 'email'],
             'password' => ['required'],
         ]);
 
         try {
 
-            // Cek email dan password
-            if (Auth::attempt($credentials)) {
+            if (!Auth::attempt($credentials, $request->boolean('remember'))) {
 
-                // Membuat session baru
-                $request->session()->regenerate();
-
-                // Redirect sesuai role
-                if (Auth::user()->role == 'Administrator') {
-
-                    return redirect()->route('dashboard')
-                        ->with('success', 'Selamat datang Administrator.');
-
-                }
-
-                if (Auth::user()->role == 'Pimpinan') {
-
-                    return redirect()->route('dashboard')
-                        ->with('success', 'Selamat datang Pimpinan.');
-
-                }
-
-                // Role tidak dikenali
-                Auth::logout();
-
-                return redirect()->route('login')
+                return back()
                     ->withErrors([
-                        'email' => 'Role pengguna tidak dikenali.'
-                    ]);
-
+                        'email' => 'Email atau password salah.',
+                    ])
+                    ->onlyInput('email');
             }
 
+            // Regenerate Session
+            $request->session()->regenerate();
+
+            /** @var \App\Models\User $user */
+            $user = Auth::user();
+
+            // Pastikan role valid
+            if (!in_array($user->role, ['Administrator', 'Pimpinan'])) {
+
+                Auth::logout();
+
+                $request->session()->invalidate();
+                $request->session()->regenerateToken();
+
+                return redirect()
+                    ->route('login')
+                    ->withErrors([
+                        'email' => 'Role pengguna tidak dikenali.',
+                    ]);
+            }
+
+            Log::info('User login.', [
+                'id'    => $user->id,
+                'name'  => $user->name,
+                'role'  => $user->role,
+            ]);
+
+            return redirect()
+                ->intended(route('dashboard'))
+                ->with(
+                    'success',
+                    'Selamat datang, ' . $user->name . '.'
+                );
+        } catch (\Throwable $e) {
+
+            Log::error('Login Error', [
+                'message' => $e->getMessage(),
+                'line'    => $e->getLine(),
+                'file'    => $e->getFile(),
+            ]);
+
             return back()
-                ->withErrors([
-                    'email' => 'Email atau Password salah.'
-                ])
-                ->onlyInput('email');
-
-        } catch (\Exception $e) {
-
-            Log::error($e);
-
-            return back()->with(
-                'error',
-                'Terjadi kesalahan pada sistem.'
-            );
+                ->withInput()
+                ->with(
+                    'error',
+                    'Terjadi kesalahan pada sistem.'
+                );
         }
     }
 
     /**
-     * Logout
+     * Logout.
      */
     public function logout(Request $request)
     {
@@ -88,7 +103,11 @@ class AuthController extends Controller
 
         $request->session()->regenerateToken();
 
-        return redirect()->route('login')
-            ->with('success', 'Berhasil Logout.');
+        return redirect()
+            ->route('login')
+            ->with(
+                'success',
+                'Berhasil logout.'
+            );
     }
 }

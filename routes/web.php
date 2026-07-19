@@ -13,7 +13,7 @@ use App\Http\Controllers\ProfileController;
 
 /*
 |--------------------------------------------------------------------------
-| Guest
+| Guest Routes
 |--------------------------------------------------------------------------
 */
 
@@ -26,9 +26,10 @@ Route::middleware('guest')->group(function () {
         ->name('login.process');
 });
 
+
 /*
 |--------------------------------------------------------------------------
-| Authenticated User
+| Authenticated Routes
 |--------------------------------------------------------------------------
 */
 
@@ -71,7 +72,7 @@ Route::middleware('auth')->group(function () {
 
 /*
 |--------------------------------------------------------------------------
-| Administrator
+| Administrator Only
 |--------------------------------------------------------------------------
 */
 
@@ -79,25 +80,13 @@ Route::middleware(['auth', 'role:Administrator'])->group(function () {
 
     /*
     |--------------------------------------------------------------------------
-    | Employee
+    | Master Data
     |--------------------------------------------------------------------------
     */
 
     Route::resource('employees', EmployeeController::class);
 
-    /*
-    |--------------------------------------------------------------------------
-    | Position
-    |--------------------------------------------------------------------------
-    */
-
     Route::resource('positions', PositionController::class);
-
-    /*
-    |--------------------------------------------------------------------------
-    | Deduction
-    |--------------------------------------------------------------------------
-    */
 
     Route::resource('deductions', DeductionController::class);
 
@@ -107,6 +96,11 @@ Route::middleware(['auth', 'role:Administrator'])->group(function () {
     |--------------------------------------------------------------------------
     */
 
+    // Cetak PDF Slip Gaji
+    Route::get('/payrolls/{payroll}/pdf', [PayrollController::class, 'print'])
+        ->name('payrolls.pdf');
+
+    // CRUD Payroll
     Route::resource('payrolls', PayrollController::class);
 });
 
@@ -121,16 +115,16 @@ Route::middleware(['auth', 'role:Administrator,Pimpinan'])->group(function () {
 
     /*
     |--------------------------------------------------------------------------
-    | Report
+    | Reports
     |--------------------------------------------------------------------------
     */
 
     Route::get('/reports', [ReportController::class, 'index'])
         ->name('reports.index');
 
-    Route::get('/reports/{payroll}', [ReportController::class, 'show'])
-        ->name('reports.show');
-
     Route::get('/reports/print', [ReportController::class, 'print'])
         ->name('reports.print');
+
+    Route::get('/reports/{payroll}', [ReportController::class, 'show'])
+        ->name('reports.show');
 });

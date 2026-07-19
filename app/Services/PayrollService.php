@@ -2,10 +2,10 @@
 
 namespace App\Services;
 
+use App\Models\Deduction;
 use App\Models\Employee;
 use App\Models\Payroll;
 use App\Models\PayrollDeduction;
-use App\Models\Deduction;
 
 class PayrollService
 {
@@ -30,7 +30,10 @@ class PayrollService
         // Lembur
         $overtime = $data['overtime'] ?? 0;
 
-        // Hitung Total Potongan
+        // Catatan
+        $notes = $data['notes'] ?? null;
+
+        // Total Potongan
         $totalDeduction = 0;
 
         if (!empty($data['deductions'])) {
@@ -41,8 +44,8 @@ class PayrollService
             )->sum('amount');
         }
 
-        // Hitung Gaji Bersih
-        $netSalary =
+        // Hitung Total Gaji
+        $totalSalary =
             $basicSalary
             + $allowance
             + $bonus
@@ -52,21 +55,23 @@ class PayrollService
         // Simpan Payroll
         $payroll = Payroll::create([
 
-            'employee_id' => $employee->id,
+            'employee_id'      => $employee->id,
 
-            'basic_salary' => $basicSalary,
+            'payroll_period'   => $data['payroll_period'],
 
-            'allowance' => $allowance,
+            'basic_salary'     => $basicSalary,
 
-            'bonus' => $bonus,
+            'allowance'        => $allowance,
 
-            'overtime' => $overtime,
+            'bonus'            => $bonus,
 
-            'total_deduction' => $totalDeduction,
+            'overtime'         => $overtime,
 
-            'net_salary' => $netSalary,
+            'total_deduction'  => $totalDeduction,
 
-            'payroll_date' => $data['payroll_date']
+            'total_salary'     => $totalSalary,
+
+            'notes'            => $notes,
 
         ]);
 
@@ -75,15 +80,15 @@ class PayrollService
 
             foreach ($data['deductions'] as $deductionId) {
 
-                $deduction = Deduction::find($deductionId);
+                $deduction = Deduction::findOrFail($deductionId);
 
                 PayrollDeduction::create([
 
-                    'payroll_id' => $payroll->id,
+                    'payroll_id'   => $payroll->id,
 
                     'deduction_id' => $deduction->id,
 
-                    'amount' => $deduction->amount,
+                    'amount'       => $deduction->amount,
 
                 ]);
             }

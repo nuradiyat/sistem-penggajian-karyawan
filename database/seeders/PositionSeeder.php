@@ -9,7 +9,7 @@ class PositionSeeder extends Seeder
 {
     public function run(): void
     {
-        Position::insert([
+        $positions = [
             [
                 'name' => 'Manager',
                 'basic_salary' => 8000000,
@@ -40,6 +40,10 @@ class PositionSeeder extends Seeder
                 'allowance' => 500000,
                 'description' => 'Operator Produksi',
             ],
-        ]);
+        ];
+
+        foreach ($positions as $position) {
+            Position::create($position);
+        }
     }
 }
