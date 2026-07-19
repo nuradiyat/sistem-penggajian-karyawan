@@ -3,21 +3,31 @@
 
 <head>
     <meta charset="UTF-8">
+
     <title>Slip Penggajian</title>
 
     <style>
+        @page {
+            margin: 20px;
+        }
+
         body {
             font-family: DejaVu Sans, sans-serif;
-            font-size: 12px;
+            font-size: 11px;
             color: #222;
-            line-height: 1.5;
+            line-height: 1.4;
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
         }
 
         .header {
             text-align: center;
             border-bottom: 2px solid #2563eb;
-            padding-bottom: 10px;
-            margin-bottom: 20px;
+            padding-bottom: 8px;
+            margin-bottom: 15px;
         }
 
         .header h2 {
@@ -27,40 +37,38 @@
         }
 
         .header p {
-            margin: 2px;
+            margin: 2px 0;
             color: #555;
+            font-size: 11px;
         }
 
         .title {
             text-align: center;
-            font-size: 17px;
+            font-size: 16px;
             font-weight: bold;
-            margin-bottom: 20px;
-        }
-
-        table {
-            width: 100%;
-            border-collapse: collapse;
+            margin-bottom: 12px;
         }
 
         .info td {
-            padding: 6px 0;
+            padding: 3px 0;
+            vertical-align: top;
         }
 
         .salary-table {
-            margin-top: 20px;
+            margin-top: 15px;
         }
 
         .salary-table th {
             background: #2563eb;
             color: white;
             border: 1px solid #ccc;
-            padding: 8px;
+            padding: 7px;
+            font-size: 11px;
         }
 
         .salary-table td {
             border: 1px solid #ccc;
-            padding: 8px;
+            padding: 7px;
         }
 
         .text-right {
@@ -72,35 +80,50 @@
             font-weight: bold;
         }
 
+        @page {
+            margin: 20px 25px;
+        }
+
+        body {
+            font-family: DejaVu Sans, sans-serif;
+            font-size: 12px;
+            color: #222;
+        }
+
+        .salary-table {
+            margin-bottom: 80px;
+        }
+
         .signature {
-            margin-top: 70px;
             width: 100%;
+            margin-top: 90px;
+            border-collapse: collapse;
+            page-break-inside: avoid;
         }
 
         .signature td {
             width: 50%;
             text-align: center;
+            vertical-align: bottom;
         }
 
-        .sign-space {
-            height: 80px;
+        .space-sign {
+            height: 75px;
+        }
+
+        .line {
+            display: inline-block;
+            width: 180px;
+            border-top: 1px solid #000;
         }
 
         .footer {
-            margin-top: 35px;
+            margin-top: 25px;
+            border-top: 1px solid #ccc;
+            padding-top: 8px;
             text-align: center;
-            font-size: 11px;
-            color: gray;
-            border-top: 1px solid #ddd;
-            padding-top: 10px;
-        }
-
-        .badge {
-            background: #16a34a;
-            color: white;
-            padding: 3px 10px;
-            border-radius: 10px;
-            font-size: 11px;
+            color: #666;
+            font-size: 10px;
         }
     </style>
 
@@ -127,16 +150,21 @@
     <table class="info">
 
         <tr>
-            <td width="22%">Nama Karyawan</td>
-            <td width="3%">:</td>
-            <td>{{ $payroll->employee->full_name }}</td>
 
-            <td width="20%">Periode</td>
-            <td width="3%">:</td>
-            <td>{{ \Carbon\Carbon::parse($payroll->payroll_period)->translatedFormat('F Y') }}</td>
+            <td width="18%">Nama</td>
+            <td width="2%">:</td>
+            <td width="30%">{{ $payroll->employee->full_name }}</td>
+
+            <td width="18%">Periode</td>
+            <td width="2%">:</td>
+            <td>
+                {{ \Carbon\Carbon::parse($payroll->payroll_period)->translatedFormat('F Y') }}
+            </td>
+
         </tr>
 
         <tr>
+
             <td>NIK</td>
             <td>:</td>
             <td>{{ $payroll->employee->employee_number }}</td>
@@ -144,15 +172,14 @@
             <td>Jabatan</td>
             <td>:</td>
             <td>{{ $payroll->employee->position->name }}</td>
+
         </tr>
 
         <tr>
 
             <td>Status</td>
-
             <td>:</td>
-
-            <td>
+            <td colspan="4">
 
                 <span class="badge">
 
@@ -262,11 +289,15 @@
 
             <tr class="total">
 
-                <td>Total Gaji Bersih</td>
+                <td style="font-size:13px">
 
-                <td class="text-right">
+                    TOTAL GAJI BERSIH
 
-                    Rp {{ number_format($payroll->net_salary, 0, ',', '.') }}
+                </td>
+
+                <td class="text-right" style="font-size:13px;color:#16a34a">
+
+                    Rp {{ number_format($payroll->total_salary, 0, ',', '.') }}
 
                 </td>
 
@@ -280,7 +311,7 @@
 
         <tr>
 
-            <td>
+            <td width="50%">
 
                 Mengetahui,
 
@@ -290,9 +321,11 @@
 
             </td>
 
-            <td>
+            <td width="50%">
 
-                Disetujui,
+                Tangerang,
+
+                {{ now()->translatedFormat('d F Y') }}
 
                 <br>
 
@@ -304,9 +337,9 @@
 
         <tr>
 
-            <td class="sign-space"></td>
+            <td class="space-sign"></td>
 
-            <td class="sign-space"></td>
+            <td class="space-sign"></td>
 
         </tr>
 
@@ -314,13 +347,13 @@
 
             <td>
 
-                _______________________
+                <span class="line"></span>
 
             </td>
 
             <td>
 
-                _______________________
+                <span class="line"></span>
 
             </td>
 
@@ -334,9 +367,7 @@
 
         <br>
 
-        Dicetak pada :
-
-        {{ now()->format('d-m-Y H:i') }} WIB
+        Dicetak pada {{ now()->format('d-m-Y H:i') }} WIB
 
     </div>
 

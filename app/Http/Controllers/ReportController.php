@@ -2,31 +2,32 @@
 
 namespace App\Http\Controllers;
 
-use App\Models\Payroll;
 use App\Models\Employee;
+use App\Models\Payroll;
+use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Log;
 
 class ReportController extends Controller
 {
     /**
-     * Menampilkan laporan penggajian
+     * Menampilkan daftar laporan penggajian
      */
     public function index(Request $request)
     {
         try {
 
-            $search = $request->search;
+            $search   = $request->search;
             $employee = $request->employee;
-            $month = $request->month;
-            $year = $request->year;
+            $month    = $request->month;
+            $year     = $request->year;
 
             $employees = Employee::orderBy('full_name')->get();
 
             $reports = Payroll::with([
-                    'employee',
-                    'employee.position'
-                ])
+                'employee',
+                'employee.position'
+            ])
 
                 ->when($search, function ($query) use ($search) {
 
@@ -34,44 +35,38 @@ class ReportController extends Controller
 
                         $employee->where('full_name', 'like', "%{$search}%")
                             ->orWhere('employee_number', 'like', "%{$search}%");
-
                     });
-
                 })
 
                 ->when($employee, function ($query) use ($employee) {
 
                     $query->where('employee_id', $employee);
-
                 })
 
                 ->when($month, function ($query) use ($month) {
 
-                    $query->whereMonth('payroll_date', $month);
-
+                    $query->whereMonth('payroll_period', $month);
                 })
 
                 ->when($year, function ($query) use ($year) {
 
-                    $query->whereYear('payroll_date', $year);
-
+                    $query->whereYear('payroll_period', $year);
                 })
 
-                ->latest()
+                ->orderByDesc('payroll_period')
+
                 ->paginate(10)
+
                 ->withQueryString();
 
             return view('reports.index', compact(
-
                 'reports',
                 'employees',
                 'search',
                 'employee',
                 'month',
                 'year'
-
             ));
-
         } catch (\Exception $e) {
 
             Log::error($e);
@@ -80,7 +75,6 @@ class ReportController extends Controller
                 'error',
                 'Gagal menampilkan laporan.'
             );
-
         }
     }
 
@@ -101,7 +95,6 @@ class ReportController extends Controller
                 'reports.show',
                 compact('payroll')
             );
-
         } catch (\Exception $e) {
 
             Log::error($e);
@@ -110,12 +103,11 @@ class ReportController extends Controller
                 'error',
                 'Detail laporan tidak ditemukan.'
             );
-
         }
     }
 
     /**
-     * Cetak laporan
+     * Cetak Laporan Penggajian PDF
      */
     public function print(Request $request)
     {
@@ -126,31 +118,52 @@ class ReportController extends Controller
                 'employee.position'
             ])
 
-            ->when($request->month, function ($query) use ($request) {
+                ->when($request->search, function ($query) use ($request) {
 
-                $query->whereMonth(
-                    'payroll_date',
-                    $request->month
-                );
+                    $query->whereHas('employee', function ($employee) use ($request) {
 
-            })
+                        $employee->where('full_name', 'like', '%' . $request->search . '%')
+                            ->orWhere('employee_number', 'like', '%' . $request->search . '%');
+                    });
+                })
 
-            ->when($request->year, function ($query) use ($request) {
+                ->when($request->employee, function ($query) use ($request) {
 
-                $query->whereYear(
-                    'payroll_date',
-                    $request->year
-                );
+                    $query->where('employee_id', $request->employee);
+                })
 
-            })
+                ->when($request->month, function ($query) use ($request) {
 
-            ->get();
+                    $query->whereMonth(
+                        'payroll_period',
+                        $request->month
+                    );
+                })
 
-            return view(
+                ->when($request->year, function ($query) use ($request) {
+
+                    $query->whereYear(
+                        'payroll_period',
+                        $request->year
+                    );
+                })
+
+                ->orderByDesc('payroll_period')
+
+                ->get();
+
+            $pdf = Pdf::loadView(
                 'reports.print',
                 compact('reports')
             );
 
+            $pdf->setPaper('A4', 'landscape');
+
+            return $pdf->stream(
+                'Laporan-Penggajian-' .
+                    now()->format('YmdHis') .
+                    '.pdf'
+            );
         } catch (\Exception $e) {
 
             Log::error($e);
@@ -159,7 +172,6 @@ class ReportController extends Controller
                 'error',
                 'Cetak laporan gagal.'
             );
-
         }
     }
 }
